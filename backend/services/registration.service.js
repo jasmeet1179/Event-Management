@@ -13,7 +13,7 @@ const checkEventIsOpen = (event) => {
 
 const registerForEvent = async (userId, eventId) => {
     if (await Registration.exists({ user: userId, event: eventId })) {
-        throw createError(409, "You are already registered the event");
+        throw createError(409, "You are already registered for this event");
     }
 
     const event = await Event.findOneAndUpdate(
@@ -47,12 +47,12 @@ const registerForEvent = async (userId, eventId) => {
 }
 
 const cancelRegistration = async (userId, eventId) => {
-  checkEventIsOpen(await Event.findById(eventId));
+    checkEventIsOpen(await Event.findById(eventId));
 
-  const registration = await Registration.findOneAndDelete({ user: userId, event: eventId });
-  if (!registration) throw createError(404, "You are not registered for this event");
+    const registration = await Registration.findOneAndDelete({ user: userId, event: eventId });
+    if (!registration) throw createError(404, "You are not registered for this event");
 
-  await releaseSeat(eventId);
+    await releaseSeat(eventId);
 };
 
 module.exports = { registerForEvent, cancelRegistration };
