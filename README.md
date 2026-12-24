@@ -199,3 +199,67 @@ Errors are returned as `{ "message": "..." }`.
 A registration links one user to one event. A unique index on `user` + `event` blocks duplicates.
 
 `registeredSeats` is stored on the event so that checking and taking a seat can happen in one database operation.
+
+## Business Logic
+
+### Preventing registrations beyond event capacity
+
+Checking the seats first and saving later is not safe, because two requests can both see one free seat. Instead, the check and the update are one MongoDB operation:
+
+```js
+Event.findOneAndUpdate(
+  {
+    _id: eventId,
+    status: "active",
+    date: { $gt: new Date() },
+    $expr: { $lt: ["$registeredSeats", "$totalSeats"] },
+  },
+  { $inc: { registeredSeats: 1 } }
+);
+```
+
+MongoDB applies updates to the same event one at a time. When two users want the last seat, the first gets it. The second no longer matches the condition and gets `409 This event is full`.
+
+After the seat is taken, the registration is saved. If saving fails, the seat is given back.
+
+An admin also cannot reduce `totalSeats` below the number of registered users.
+
+### Preventing duplicate registration
+
+1. The frontend disables the button while a request is running.
+2. The backend checks for an existing registration and returns `409`.
+3. The unique index on `user` + `event` blocks requests that arrive at the same moment. The extra seat is then released.
+
+### Registration after event start
+
+The seat update only matches events with a date in the future, using the server's clock. If the event has started, the API returns `409 This event has already started`. The frontend also disables the button.
+
+### Seat availability after cancellation
+
+Cancelling deletes the registration and reduces `registeredSeats` by 1, so another user can register. If the user clicks cancel several times, only the first request finds a registration to delete, so only one seat is released.
+
+### Event cancellation with existing registrations
+
+`DELETE /api/events/:id` marks the event as **cancelled**. It does not delete the event or its registrations.
+
+- Registered users still see the event in "My events" with a Cancelled label, instead of it disappearing.
+- Admins keep the history of who had registered.
+- No new registrations or edits are possible.
+
+Preventing deletion was not chosen because a company must be able to call off a booked event. Deleting everything was not chosen because users would lose the record without any explanation.
+
+## Assumptions and Notes
+
+- The brief asks for a role on the registration form, so anyone can create an admin account. In production, admin accounts should be created only by an existing admin.
+- Only users can register for events. Admins manage them.
+- Users cannot cancel after an event has started.
+- Cancelled or started events cannot be edited, and a cancelled event cannot be made active again.
+- The seat and the registration are saved in two steps, without a transaction, so the app also works on a simple local MongoDB. If the server crashed between the steps, one seat could stay reserved without a registration. The event could never be overbooked.
+- If one user sends many requests at once, the extra ones hold a seat for a moment before releasing it, so another user could briefly see "full".
+- The login token is kept in the browser's `localStorage` to keep the project simple. For production, a secure HTTP-only cookie would be safer.
+
+## Bonus Features Completed
+
+- Pagination
+- Sorting by date, name and available seats
+- Registration statistics for admins
