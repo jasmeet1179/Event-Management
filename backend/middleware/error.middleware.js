@@ -6,7 +6,7 @@ const errorHandler = (err,req,res,next)=>{
     if(err.code === 11000){
         return res.status(409).json({message: "This record already exists"});
     }
-    if(err.name === "ValidationError" || err.name === "Cast Error"){
+    if(err.name === "ValidationError" || err.name === "CastError"){
         return res.status(400).json({message: err.message});
     }
 
