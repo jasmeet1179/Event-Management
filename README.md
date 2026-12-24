@@ -9,6 +9,13 @@ A full-stack app for a company that runs workshops and events with limited seats
 
 The backend enforces every business rule. The frontend shows the same rules, but the app does not depend on it for safety.
 
+## Live Demo
+
+- **App:** https://YOUR-VERCEL-LINK.vercel.app
+- **API health check:** https://event-management-api-dteq.onrender.com/api/health
+
+The backend runs on a free plan and sleeps when it is not used, so the first request can take about a minute.
+
 ## Tech Stack
 
 | Part | Technology | Why |
